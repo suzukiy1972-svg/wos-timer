@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ホワサバ 着弾タイマー</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="着弾タイマー">
+<meta name="theme-color" content="#06101d">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:dark;--bg:#06101d;--card:#0c1a2c;--card2:#10223a;--line:#1f3756;--ink:#e8f1fb;--mute:#8ea7c3;--ice:#62ccff;--blue:#2f7cf6;--go:#3ddc97;--warn:#ff6070}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;background:var(--bg)}
+body{margin:0;background:radial-gradient(1100px 520px at 50% -220px,#15375e 0,transparent 70%),var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;overflow-x:clip;min-height:100vh;-webkit-tap-highlight-color:transparent;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card2);border-radius:10px;min-height:44px;padding:0 10px}
+button:hover{border-color:#34557d}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,"Roboto Mono",monospace;font-variant-numeric:tabular-nums}
+.wrap{max-width:680px;margin:0 auto;padding:4px 16px calc(96px + env(safe-area-inset-bottom))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:rgba(6,16,29,.93);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.hd{max-width:680px;margin:0 auto;padding:12px 16px 10px;display:flex;align-items:center;gap:12px}
+.logo{width:42px;height:42px;border-radius:11px;background:linear-gradient(135deg,var(--ice),var(--blue));display:grid;place-items:center;flex:none}
+.ttl{flex:1}
+.ttl h1{margin:0;font-size:20px;line-height:1.2}
+.ttl p{margin:0;font-size:13px;color:var(--mute)}
+.clock{background:#0009;border:1px solid var(--line);border-radius:12px;padding:5px 12px;text-align:right;flex:none}
+.clock small{display:block;font-size:12px;color:var(--ice)}
+.clock b{font-size:28px;line-height:1.1}
+.tabs{max-width:680px;margin:0 auto;padding:0 16px 12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.tabs button{border-radius:12px;font-weight:700;background:var(--card);font-size:15px}
+.tabs button[aria-selected=true]{background:linear-gradient(90deg,#1b93e6,var(--blue));border-color:transparent}
+@media(max-width:420px){.hd{gap:10px}.logo{width:36px;height:36px}.clock{padding:4px 10px}.clock b{font-size:21px}.ttl h1{font-size:16px;white-space:nowrap}.ttl p{font-size:12px}.tabs button{font-size:14px}}
+</style>
+<header>
+  <div class="hd">
+    <div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 3.5l3 2.2 3-2.2M9 20.5l3-2.2 3 2.2"/></svg></div>
+    <div class="ttl"><h1>ホワサバ 着弾タイマー</h1><p>出征UTC時刻を自動計算</p></div>
+    <div class="clock"><small>● 現在 UTC</small><b class="mono" id="now">--:--:--</b></div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tb-p" data-tab="p" aria-selected="true">個人計算</button>
+    <button role="tab" id="tb-g" data-tab="g" aria-selected="false">複数人一括（司令役）</button>
+  </div>
+</header>
+
+<style>
+.sigbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;padding:10px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.sigbar div{flex:1 1 220px}
+.sigbar b{display:block;font-size:15px}
+.sigbar span{display:block;font-size:12px;color:var(--mute)}
+#sig{min-width:84px;font-weight:700}
+#sig[aria-pressed=true]{background:#0d3a31;border-color:var(--go);color:var(--go)}
+#sig-test{font-size:13px}
+#wl{min-width:84px;font-weight:700}
+#wl[aria-pressed=true]{background:#0e2e4a;border-color:var(--ice);color:var(--ice)}
+.inst{margin-top:14px;padding:12px 14px;border-radius:14px;background:#0e2e4a;border:1px solid #2c6ea0;font-size:14px}
+.inst b{display:block;font-size:15px;margin-bottom:4px;color:var(--ice)}
+.inst ol{margin:4px 0 8px;padding-left:1.4em}
+.inst button{min-height:36px;font-size:13px}
+.ver{text-align:center;font-size:12px;color:var(--mute);margin-top:28px}
+</style>
+<main class="wrap">
+<div class="inst" id="inst" hidden>
+  <b>ホーム画面に追加するとアプリになります</b>
+  <ol><li>下（または上）の共有ボタン（□に↑）を押す</li><li>「ホーム画面に追加」を押す</li><li>ホーム画面の「着弾タイマー」から開く</li></ol>
+  <button id="inst-x">閉じる</button>
+</div>
+<div class="sigbar">
+  <div><b>出征の合図（音と点滅）</b><span>10秒前・3・2・1・0秒でお知らせ。知らせる時刻は各カードの「合図」で選べます</span></div>
+  <button id="sig" aria-pressed="false">オフ</button><button id="sig-test">テスト</button>
+</div>
+<div class="sigbar">
+  <div><b>画面を消さない</b><span>画面が消えるとタイマーと音が止まります。使うあいだはオンにしてください</span></div>
+  <button id="wl" aria-pressed="false">オフ</button>
+</div>
+
+<style>
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
+.blk+.blk{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+.lbl{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-weight:700;font-size:15px;margin:0 0 10px}
+.lbl em{font-style:normal;font-weight:500;font-size:13px;color:var(--mute)}
+.lbl em.g{color:var(--go)}
+.hms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hms label{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:6px 4px 4px;text-align:center;font-size:12px;color:var(--mute)}
+.hms input{display:block;width:100%;background:none;border:0;text-align:center;font-size:34px;font-weight:700;color:var(--ink);padding:0;line-height:1.3}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.row button{flex:1 1 auto;font-size:14px}
+.seg button[aria-pressed=true]{background:#0d3a31;border-color:var(--go);color:var(--go);font-weight:700}
+.step{display:grid;grid-template-columns:48px 48px minmax(0,1fr) 48px 48px;gap:6px;align-items:stretch}
+.step .in{position:relative;background:#0008;border:1px solid var(--line);border-radius:12px}
+.step input{width:100%;height:100%;min-height:52px;background:none;border:0;text-align:center;font-size:30px;font-weight:700;color:var(--ink)}
+.step .in span{position:absolute;right:10px;bottom:8px;font-size:12px;color:var(--mute);pointer-events:none}
+.rh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:22px 2px 8px}
+.rh h2{margin:0;font-size:15px;color:#c9d8ea}
+.rh .bt{display:flex;gap:6px}
+.rh button{font-size:13px}
+.pri{background:var(--blue);border-color:transparent;font-weight:700}
+.res{background:linear-gradient(180deg,#0f2440,#0b1a2d);border:1px solid #24426a;border-radius:16px;padding:14px 16px;margin-top:10px;transition:border-color .2s,box-shadow .2s}
+.rt{display:flex;align-items:center;gap:6px}
+.rt b{font-size:17px;flex:1}
+.tag{font-size:12px;padding:2px 8px;border-radius:6px;border:1px solid;font-weight:700}
+.k1{color:var(--ice);border-color:#2c6ea0;background:#0e2e4a}
+.k2{color:#b9a8ff;border-color:#5b4fa3;background:#1e1a40}
+.k3{color:var(--go);border-color:#2a7d5c;background:#0d3328}
+.cp,.bell{min-height:36px;font-size:12px;padding:0 10px}
+.bell[aria-pressed=true]{background:#0d3a31;border-color:var(--go);color:var(--go);font-weight:700}
+.sub{font-size:12px;color:var(--mute);margin-top:2px}
+.rb{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;flex-wrap:wrap;margin-top:4px}
+.big{font-size:44px;font-weight:700;line-height:1.1;letter-spacing:.02em}
+.res:first-child .big{color:var(--ice)}
+.rem{display:inline-block;font-size:15px;padding:4px 10px;border-radius:9px;background:#0009;border:1px solid var(--line);white-space:nowrap}
+.rem.hot{background:#5a1824;border-color:var(--warn);color:#ffd2d7;font-weight:700}
+.rem.now{background:#0d3a31;border-color:var(--go);color:var(--go);font-weight:700}
+.rem.past{color:var(--mute);opacity:.7}
+.alarm{border-color:var(--warn)!important;box-shadow:0 0 0 2px #ff607055,0 0 24px #ff607044}
+@media(max-width:420px){.big{font-size:36px}.step{grid-template-columns:44px 44px minmax(0,1fr) 44px 44px}}
+</style>
+<section id="pn-p" role="tabpanel" aria-labelledby="tb-p">
+  <div class="box">
+    <div class="blk">
+      <div class="lbl">着弾させたいUTC時刻<em>24時間表記</em></div>
+      <div class="hms">
+        <label>時 (HH)<input id="p-h" class="mono" inputmode="numeric" maxlength="2" autocomplete="off"></label>
+        <label>分 (MM)<input id="p-m" class="mono" inputmode="numeric" maxlength="2" autocomplete="off"></label>
+        <label>秒 (SS)<input id="p-s" class="mono" inputmode="numeric" maxlength="2" autocomplete="off"></label>
+      </div>
+      <div class="row" data-pre="p">
+        <button data-add="360">現在+6分</button><button data-add="480">現在+8分</button><button data-add="600">現在+10分</button><button data-add="900">現在+15分</button><button data-round="1">:00揃え</button>
+      </div>
+    </div>
+    <div class="blk">
+      <div class="lbl">自分の行軍時間（秒）<em id="p-mv"></em></div>
+      <div class="step">
+        <button data-mv="-5">-5</button><button data-mv="-1">-1</button>
+        <div class="in"><input id="p-march" class="mono" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="行軍時間（秒）"><span>秒</span></div>
+        <button data-mv="1">+1</button><button data-mv="5">+5</button>
+      </div>
+    </div>
+    <div class="blk">
+      <div class="lbl">着弾ずらし（速撃・増援差し込み）<em class="g" id="p-sv"></em></div>
+      <div class="row seg" id="p-shift"></div>
+    </div>
+  </div>
+  <div class="rh"><h2>出征するUTC時刻（計算結果）</h2><button id="p-copy">結果をチャット用にコピー</button></div>
+  <div id="p-res"></div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fld{font-size:13px;font-weight:700;color:#c9d8ea}
+.fld input{display:block;width:100%;margin-top:6px;min-height:46px;background:#0008;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px;font-weight:500}
+.fld .row{margin-top:6px}
+.link{background:none;border:0;min-height:32px;padding:0;color:var(--ice);font-size:13px;text-decoration:underline}
+.lead{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:10px;transition:border-color .2s,box-shadow .2s}
+.lt{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.no{flex:none;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:12px;background:var(--card2);border:1px solid var(--line);color:var(--ice)}
+.lt input{flex:1;min-height:42px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;font-weight:700}
+.del{flex:none;width:44px;background:none;border-color:transparent;font-size:20px;color:var(--mute)}
+.ty{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:8px}
+.ty button{min-height:36px;font-size:13px}
+.mini{background:#0006;border:1px solid var(--line);border-radius:12px;padding:6px 8px 8px}
+.mini small{font-size:12px;color:var(--mute)}
+.st{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:4px;align-items:center;margin-top:2px}
+.st button{min-height:40px;padding:0;font-size:18px}
+.st input,.st output{width:100%;text-align:center;background:none;border:0;font-size:20px;font-weight:700}
+.st output{color:var(--go)}
+.lb{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.lb small{font-size:12px;color:var(--mute);margin-right:6px}
+.lb b{font-size:28px;color:var(--ice)}
+.lb .rt2{display:flex;gap:6px;align-items:center}
+.empty{color:var(--mute);text-align:center;padding:16px;margin:0}
+.bigbtn{display:block;width:100%;margin-top:16px;min-height:54px;border-radius:14px;border:0;background:linear-gradient(90deg,#1b93e6,var(--blue));font-weight:700;font-size:16px}
+pre{margin:6px 0 0;padding:12px;background:#0009;border:1px solid var(--line);border-radius:10px;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.6;overflow-x:auto}
+.hint{font-size:12px;color:var(--mute);margin:6px 2px 0}
+@media(max-width:480px){.two.top{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="pn-g" role="tabpanel" aria-labelledby="tb-g" hidden>
+  <div class="box">
+    <div class="blk">
+      <div class="two top">
+        <label class="fld">目標名（コピー見出し用・任意）<input id="g-name" placeholder="例：太陽城" autocomplete="off"></label>
+        <div class="fld">集結タイプ（全員にそろえる）<div class="row seg" id="g-type"></div></div>
+      </div>
+    </div>
+    <div class="blk">
+      <div class="lbl">基準の着弾UTC時刻<button class="link" id="g-sync">個人タブの時刻を反映</button></div>
+      <div class="hms">
+        <label>時 (HH)<input id="g-h" class="mono" inputmode="numeric" maxlength="2" autocomplete="off"></label>
+        <label>分 (MM)<input id="g-m" class="mono" inputmode="numeric" maxlength="2" autocomplete="off"></label>
+        <label>秒 (SS)<input id="g-s" class="mono" inputmode="numeric" maxlength="2" autocomplete="off"></label>
+      </div>
+      <div class="row" data-pre="g">
+        <button data-add="360">現在+6分</button><button data-add="480">現在+8分</button><button data-add="600">現在+10分</button><button data-round="1">:00揃え</button>
+      </div>
+    </div>
+  </div>
+  <div class="rh"><h2>集結主リスト（出征時刻）</h2><div class="bt"><button id="g-sort">出征順に並替</button><button id="g-add" class="pri">＋ 追加</button></div></div>
+  <div id="g-list"></div>
+  <p class="hint">最初は見本の3人です。名前・集結タイプ・行軍時間を書き換えて使ってください（このブラウザに記憶されます）。</p>
+
+<style>
+.tl{display:grid;grid-template-columns:6.5em minmax(0,1fr) 4.4em;gap:6px 8px;align-items:center}
+.tn{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tn i{font-style:normal;color:var(--ice);margin-right:4px}
+.tk{position:relative;height:20px;background:#0008;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.tk .ga,.tk .ma{position:absolute;top:2px;bottom:2px;border-radius:3px}
+.tk .ga{background:repeating-linear-gradient(135deg,#2f7cf655 0 6px,#2f7cf633 6px 12px)}
+.tk .ma{background:var(--ice)}
+.tk .la{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:#fff}
+.tk .nw{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--go)}
+.tt{font-size:12px;text-align:right;color:#c9d8ea;white-space:nowrap}
+.tt small{display:block;color:var(--go);font-size:11px}
+.ax{position:relative;height:18px;font-size:11px;color:var(--mute)}
+.ax span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ax span:first-child{transform:none}
+.zk{position:relative;height:22px;border-bottom:1px solid var(--line)}
+.zk .sec{position:absolute;top:0;bottom:0;width:1px;background:#1f375688}
+.zk .sec.base{background:#62ccff66}
+.zk .dot{position:absolute;top:4px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--ice);border:2px solid #fff}
+.zk .nw{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--go)}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute);margin-top:10px}
+.key i{display:inline-block;width:18px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
+.tlh{font-size:13px;font-weight:700;color:#c9d8ea;margin:16px 0 6px}
+.tlh:first-child{margin-top:0}
+@media(max-width:420px){.tl{grid-template-columns:5.2em minmax(0,1fr) 4.2em;gap:6px}}
+</style>
+  <div class="rh"><h2>着弾までの流れ（着弾順）</h2></div>
+  <div class="box" id="g-tl"></div>
+
+  <button id="g-copy" class="bigbtn">同盟チャット用に一括コピー</button>
+  <div class="box"><div class="sub">コピー内容プレビュー</div><pre id="g-pre" class="mono"></pre></div>
+</section>
+<p class="ver">着弾タイマー v3</p>
+</main>
+
+<style>
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#0d3a31;border:1px solid var(--go);color:#dffbef;padding:10px 16px;border-radius:12px;font-size:14px;transition:.2s;max-width:90vw;z-index:9}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast.ng{background:#5a1824;border-color:var(--warn);color:#ffe0e3}
+#flash{position:fixed;inset:0;z-index:8;pointer-events:none;display:grid;place-items:center;opacity:0;text-align:center}
+#flash.go{animation:fgo 1.8s ease-out}
+#flash.warn{animation:fwarn .9s ease-out}
+#flash b{display:block;font-size:56px;line-height:1.1}
+#flash span{display:block;font-size:20px;margin-top:6px}
+@keyframes fgo{0%,40%{opacity:1;background:#3ddc97cc;color:#04150e}20%{background:#3ddc9766}100%{opacity:0;background:#3ddc9700}}
+@keyframes fwarn{0%{opacity:1;box-shadow:inset 0 0 0 14px var(--warn)}100%{opacity:0;box-shadow:inset 0 0 0 14px #ff607000}}
+</style>
+<div id="flash" aria-hidden="true"><div><b id="fl-b"></b><span id="fl-s"></span></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const KEY='wos-landing-timer-v1';
+const p2=n=>String(n).padStart(2,'0');
+const fmt=ms=>{const d=new Date(ms);return p2(d.getUTCHours())+':'+p2(d.getUTCMinutes())+':'+p2(d.getUTCSeconds())};
+const fmtM=ms=>{const d=new Date(ms);return p2(d.getUTCHours())+':'+p2(d.getUTCMinutes())};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sgn=n=>(n>0?'+':'')+n;
+const KINDS=[{tag:'メイン',name:'5分集結',g:300,c:'k1'},{tag:'速攻',name:'1分集結',g:60,c:'k2'},{tag:'差し込み',name:'単騎・増援',g:0,c:'k3'}];
+const TYPES=[{l:'5分集結',s:'5分',g:300},{l:'1分集結',s:'1分',g:60},{l:'単騎',s:'単騎',g:0}];
+const tyOf=g=>TYPES.find(t=>t.g===g)||TYPES[0];
+const SHIFTS=[-2,-1,0,1,2,3];
+const MARKS=[0,1,2,3,10];
+const clampM=n=>Math.max(0,Math.min(999,n|0));
+const clampS=n=>Math.max(-30,Math.min(30,n|0));
+let uid=1;
+const st={tab:'p',p:{h:0,m:0,s:0,march:15,shift:0,sig:0},g:{name:'太陽城',type:300,h:0,m:0,s:0,list:[
+  {id:uid++,name:'集結主A',type:300,march:40,shift:0,sig:true},{id:uid++,name:'集結主B',type:300,march:28,shift:1,sig:true},{id:uid++,name:'集結主C',type:300,march:15,shift:2,sig:true}]}};
+
+function setFrom(o,ms){const d=new Date(ms);o.h=d.getUTCHours();o.m=d.getUTCMinutes();o.s=d.getUTCSeconds()}
+function target(o){const now=Date.now(),d=new Date(now);let t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),o.h,o.m,o.s);const df=t-now;if(df<-43200000)t+=86400000;else if(df>43200000)t-=86400000;return t}
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(!v)return;
+  if(v.tab==='g')st.tab='g';
+  if(Number.isFinite(v.march))st.p.march=clampM(v.march);
+  if(SHIFTS.includes(v.shift))st.p.shift=v.shift;
+  if([-1,0,1,2].includes(v.psig))st.p.sig=v.psig;
+  if(typeof v.name==='string')st.g.name=v.name;
+  if(TYPES.some(t=>t.g===v.type))st.g.type=v.type;
+  if(Array.isArray(v.list))st.g.list=v.list.map(r=>({id:uid++,name:String(r.name||''),type:TYPES.some(t=>t.g===r.type)?r.type:st.g.type,march:clampM(r.march),shift:clampS(r.shift),sig:r.sig!==false}));
+}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({tab:st.tab,march:st.p.march,shift:st.p.shift,psig:st.p.sig,name:st.g.name,type:st.g.type,list:st.g.list.map(r=>({name:r.name,type:r.type,march:r.march,shift:r.shift,sig:r.sig}))}))}catch(e){}}
+
+/* ---------- 合図（音と点滅） ---------- */
+const sig={on:false,ctx:null,prev:{}};
+function beep(f,dur,vol){const c=sig.ctx;if(!c||c.state!=='running')return;try{const o=c.createOscillator(),g=c.createGain(),t=c.currentTime;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(vol||.3,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+dur+.05)}catch(e){}}
+function flash(kind,big,small){const f=$('#flash');$('#fl-b').textContent=big||'';$('#fl-s').textContent=small||'';f.className='';void f.offsetWidth;f.className=kind}
+function fire(label,mark){
+  if(mark===10){beep(660,.25);flash('warn');toast('10秒前：'+label)}
+  else if(mark>0){beep(880,.12)}
+  else{beep(1320,.7,.35);setTimeout(()=>beep(1320,.5,.3),180);flash('go','出征！',label);try{navigator.vibrate&&navigator.vibrate([200,80,200])}catch(e){}}}
+function watch(next,key,dep,label,now){const r=Math.ceil((dep-now)/1000),k=key+'@'+dep,p=sig.prev[k];next[k]=r;
+  if(!sig.on||p===undefined||p-r>3)return;
+  const m=MARKS.find(x=>p>x&&r<=x);if(m!==undefined)fire(label,m)}
+function showSig(){$('#sig').textContent=sig.on?'オン':'オフ';$('#sig').setAttribute('aria-pressed',sig.on)}
+async function audioOn(){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  try{sig.ctx=sig.ctx||new(window.AudioContext||window.webkitAudioContext)();if(sig.ctx.state!=='running')await sig.ctx.resume()}catch(e){sig.ctx=null}
+  return!!sig.ctx&&sig.ctx.state==='running'}
+
+/* ---------- 画面を消さない ---------- */
+const wl={on:false,s:null};
+async function wlGet(){try{wl.s=await navigator.wakeLock.request('screen');wl.s.addEventListener('release',()=>{wl.s=null});return true}catch(e){wl.s=null;return false}}
+function showWl(){$('#wl').textContent=wl.on?'オン':'オフ';$('#wl').setAttribute('aria-pressed',wl.on)}
+
+/* ---------- 計算 ---------- */
+function remain(el,dep,now){if(!el)return;const r=Math.ceil((dep-now)/1000);let t,c='rem';
+  if(r>0){t='あと '+(r>=3600?Math.floor(r/3600)+'時間'+Math.floor(r%3600/60)+'分':r>=60?Math.floor(r/60)+'分'+(r%60)+'秒':r+'秒');if(r<=10){t+='!';c+=' hot'}}
+  else if(r===0){t='今！出征';c+=' now'}
+  else{t='出征済み';c+=' past'}
+  if(el.textContent!==t)el.textContent=t;if(el.className!==c)el.className=c;
+  const card=el.closest('.res,.lead');if(card)card.classList.toggle('alarm',r>=0&&r<=10)}
+const setT=(el,t)=>{if(el&&el.textContent!==t)el.textContent=t};
+
+function pLand(){return target(st.p)+st.p.shift*1000}
+const gLand=(T,r)=>T+r.shift*1000;
+const gGo=(T,r)=>T+(r.shift-r.march)*1000;
+const gDep=(T,r)=>T+(r.shift-r.type-r.march)*1000;
+const sameType=()=>st.g.list.length>0&&st.g.list.every(r=>r.type===st.g.list[0].type);
+function pText(){const T=pLand();return['着弾 '+fmt(T)+' UTC（行軍'+st.p.march+'秒）',...KINDS.map(k=>'・'+k.name+': '+fmt(T-(k.g+st.p.march)*1000)+' 出征')].join('\n')}
+function gText(){const T=target(st.g),nm=st.g.name.trim(),same=sameType();
+  return[(nm?'【'+nm+'】':'')+(same?tyOf(st.g.list[0].type).l+' ':'')+'着弾 '+fmt(T)+' UTC',
+    ...st.g.list.map(r=>'・'+(r.name.trim()||'（名前なし）')+(same?'':'('+tyOf(r.type).s+')')+': '+fmt(gDep(T,r))+' 出征'+(r.shift?' ('+sgn(r.shift)+'s)':''))].join('\n')}
+
+function tick(){const now=Date.now(),next={};setT($('#now'),fmt(now));
+  const Tp=pLand();
+  KINDS.forEach((k,i)=>{const dep=Tp-(k.g+st.p.march)*1000;if(st.tab==='p'){setT($('#p-d'+i),fmt(dep));remain($('#p-r'+i),dep,now)}if(st.p.sig===i)watch(next,'p'+i,dep,k.name,now)});
+  const Tg=target(st.g);
+  st.g.list.forEach(r=>{const dep=gDep(Tg,r);
+    if(st.tab==='g'){const el=document.querySelector('[data-id="'+r.id+'"]');if(el){setT(el.querySelector('[data-dep]'),fmt(dep));remain(el.querySelector('[data-rem]'),dep,now)}}
+    if(r.sig)watch(next,'g'+r.id,dep,r.name.trim()||'集結主',now)});
+  sig.prev=next;
+  if(st.tab==='g'){setT($('#g-pre'),gText());timeline(Tg,now)}}
+
+/* ---------- 着弾までの流れ（帯） ---------- */
+let tlSig='',tlRange=null;
+function timeline(T,now){const L=st.g.list,box=$('#g-tl');
+  const key=T+'|'+L.map(r=>[r.id,r.name,r.type,r.march,r.shift].join(',')).join(';');
+  if(key!==tlSig){tlSig=key;
+    if(!L.length){box.innerHTML='<p class="empty">集結主を追加すると表示されます。</p>';tlRange=null;return}
+    const rows=L.map(r=>({r,dep:gDep(T,r),go:gGo(T,r),land:gLand(T,r)})).sort((a,b)=>a.land-b.land||a.dep-b.dep);
+    const t0=Math.min(...rows.map(x=>x.dep)),t1=Math.max(...rows.map(x=>x.land)),pad=Math.max(3000,(t1-t0)*.04),a=t0-pad,b=t1+pad;
+    const pc=t=>((t-a)/(b-a)*100).toFixed(2)+'%';
+    const span=(b-a)/1000,steps=[10,15,30,60,120,300,600,900,1800,3600],step=steps.find(s=>span/s<=4)||3600,ticks=[];
+    for(let t=Math.ceil(a/1000/step)*step*1000;t<=b;t+=step*1000)ticks.push(t);
+    const za=Math.min(...rows.map(x=>x.land))-2000,zb=Math.max(...rows.map(x=>x.land))+2000,zs=(zb-za)/1000,zstep=zs>24?5:zs>6?2:1;
+    const zp=t=>((t-za)/(zb-za)*100).toFixed(2)+'%',secs=[];
+    for(let t=za;t<=zb;t+=1000)secs.push(t);
+    tlRange={a,b,za,zb};
+    box.innerHTML='<div class="tlh">出征から着弾まで</div><div class="tl">'+
+      rows.map((x,i)=>'<span class="tn" title="'+esc(x.r.name)+'"><i>'+(i+1)+'</i>'+esc(x.r.name.trim()||'（名前なし）')+'</span><div class="tk"><span class="ga" style="left:'+pc(x.dep)+';width:'+((x.go-x.dep)/(b-a)*100).toFixed(2)+'%"></span><span class="ma" style="left:'+pc(x.go)+';width:'+((x.land-x.go)/(b-a)*100).toFixed(2)+'%"></span><span class="la" style="left:'+pc(x.land)+'"></span><span class="nw" data-nw="a"></span></div><span class="tt mono">'+fmt(x.dep)+'<small>'+tyOf(x.r.type).s+'</small></span>').join('')+
+      '<span></span><div class="ax mono">'+ticks.map(t=>'<span style="left:'+pc(t)+'">'+(step>=60?fmtM(t):fmt(t).slice(3))+'</span>').join('')+'</div><span></span></div>'+
+      '<div class="tlh">着弾の瞬間（1秒ごと）</div><div class="tl">'+
+      rows.map((x,i)=>'<span class="tn"><i>'+(i+1)+'</i>'+esc(x.r.name.trim()||'（名前なし）')+'</span><div class="zk">'+secs.map(t=>'<span class="sec'+(t===T?' base':'')+'" style="left:'+zp(t)+'"></span>').join('')+'<span class="dot" style="left:'+zp(x.land)+'"></span><span class="nw" data-nw="z"></span></div><span class="tt mono">'+fmt(x.land).slice(3)+'<small>'+(x.r.shift?sgn(x.r.shift)+'秒':'基準')+'</small></span>').join('')+
+      '<span></span><div class="ax mono">'+secs.filter(t=>Math.round((t-T)/1000)%zstep===0).map(t=>'<span style="left:'+zp(t)+'">'+(t===T?'基準':sgn(Math.round((t-T)/1000))+'s')+'</span>').join('')+'</div><span></span></div>'+
+      '<div class="key"><span><i style="background:repeating-linear-gradient(135deg,#2f7cf655 0 6px,#2f7cf633 6px 12px)"></i>集結待ち</span><span><i style="background:var(--ice)"></i>行軍</span><span><i style="background:#fff;width:4px"></i>着弾</span><span><i style="background:var(--go);width:3px"></i>いま</span><span>右の時刻＝出征UTC</span></div>'}
+  if(!tlRange)return;
+  $$('#g-tl [data-nw]').forEach(n=>{const z=n.dataset.nw==='z',a=z?tlRange.za:tlRange.a,b=z?tlRange.zb:tlRange.b,inside=now>=a&&now<=b;n.hidden=!inside;if(inside)n.style.left=((now-a)/(b-a)*100).toFixed(2)+'%'})}
+
+/* ---------- 画面 ---------- */
+function showHms(pre,o){['h','m','s'].forEach(f=>{const el=$('#'+pre+'-'+f);if(document.activeElement!==el)el.value=p2(o[f])})}
+function bindHms(pre){['h','m','s'].forEach(f=>{const el=$('#'+pre+'-'+f),max=f==='h'?23:59;
+  el.addEventListener('focus',()=>el.select());
+  el.addEventListener('input',()=>{el.value=el.value.replace(/\D/g,'').slice(0,2);const n=parseInt(el.value,10);st[pre][f]=Math.min(max,Number.isNaN(n)?0:n);tick()});
+  el.addEventListener('blur',()=>{el.value=p2(st[pre][f])})})}
+
+function renderP(){
+  $('#p-res').innerHTML=KINDS.map((k,i)=>'<div class="res"><div class="rt"><span class="tag '+k.c+'">'+k.tag+'</span><b>'+k.name+'</b><button class="bell" data-bell="'+i+'" aria-label="'+k.name+'の出征を合図で知らせる">合図</button><button class="cp" data-cp="'+i+'">コピー</button></div><div class="sub" id="p-f'+i+'"></div><div class="rb"><span class="big mono" id="p-d'+i+'">--:--:--</span><span class="rem" id="p-r'+i+'">あと --</span></div></div>').join('');
+  $('#p-shift').innerHTML=SHIFTS.map(v=>'<button data-sh="'+v+'">'+(v>0?'+':'')+v+'s</button>').join('');
+  subsP()}
+function subsP(){const m=st.p.march,s=st.p.shift;
+  $('#p-mv').textContent=m+'秒';
+  if(document.activeElement!==$('#p-march'))$('#p-march').value=m;
+  $('#p-sv').textContent=s?(s>0?s+'秒遅らせて着弾':(-s)+'秒早めて着弾'):'同時着弾 (0秒)';
+  $$('#p-shift button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.sh===s));
+  $$('#p-res [data-bell]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.bell===st.p.sig));
+  KINDS.forEach((k,i)=>{$('#p-f'+i).textContent='着弾'+(s?'('+sgn(s)+'秒)':'')+(k.g?' − '+(k.g/60)+'分':'')+' − '+m+'秒'})}
+
+function topType(){const same=sameType();$$('#g-type button').forEach(x=>x.setAttribute('aria-pressed',same&&+x.dataset.ty===st.g.list[0].type))}
+function renderG(){
+  $('#g-name').value=st.g.name;
+  $('#g-type').innerHTML=TYPES.map(t=>'<button data-ty="'+t.g+'">'+t.l+'</button>').join('');
+  renderList()}
+function renderList(){
+  $('#g-list').innerHTML=st.g.list.length?st.g.list.map((r,i)=>
+    '<div class="lead" data-id="'+r.id+'"><div class="lt"><span class="no mono">'+(i+1)+'</span><input data-f="name" value="'+esc(r.name)+'" aria-label="集結主の名前" autocomplete="off"><button class="del" data-del aria-label="この集結主を削除">×</button></div>'+
+    '<div class="ty seg">'+TYPES.map(t=>'<button data-rt="'+t.g+'" aria-pressed="'+(t.g===r.type)+'">'+t.l+'</button>').join('')+'</div>'+
+    '<div class="two"><div class="mini"><small>行軍時間 (秒)</small><div class="st"><button data-d="march" data-v="-1" aria-label="行軍時間を1秒減らす">−</button><input class="mono" data-f="march" inputmode="numeric" maxlength="3" value="'+r.march+'" aria-label="行軍時間（秒）" autocomplete="off"><button data-d="march" data-v="1" aria-label="行軍時間を1秒増やす">＋</button></div></div>'+
+    '<div class="mini"><small>着弾ずらし (秒)</small><div class="st"><button data-d="shift" data-v="-1" aria-label="着弾ずらしを1秒減らす">−</button><output class="mono" data-o="shift">'+sgn(r.shift)+'</output><button data-d="shift" data-v="1" aria-label="着弾ずらしを1秒増やす">＋</button></div></div></div>'+
+    '<div class="lb"><span><small>出征UTC</small><b class="mono" data-dep>--:--:--</b></span><span class="rt2"><button class="bell" data-sig aria-pressed="'+r.sig+'" aria-label="この集結主の出征を合図で知らせる">合図</button><span class="rem" data-rem>あと --</span></span></div></div>').join('')
+    :'<p class="empty">集結主がいません。「＋ 追加」で増やしてください。</p>';
+  topType();tick()}
+const rowOf=el=>{const c=el.closest('[data-id]');return c?st.g.list.find(r=>r.id===+c.dataset.id):null};
+
+function toast(msg,ng){const t=$('#toast');t.textContent=msg;t.className=ng?'on ng':'on';clearTimeout(toast.h);toast.h=setTimeout(()=>{t.className=ng?'ng':''},2000)}
+async function copy(text){let ok=false;
+  try{await navigator.clipboard.writeText(text);ok=true}catch(e){
+    try{const ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(ta);ta.select();ok=document.execCommand('copy');ta.remove()}catch(e2){}}
+  toast(ok?'コピーしました':'コピーできませんでした。プレビューを長押しして選んでください',!ok)}
+
+function setTab(t){st.tab=t;$('#pn-p').hidden=t!=='p';$('#pn-g').hidden=t!=='g';
+  $$('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));save();tlSig='';tick()}
+
+$$('.tabs button').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
+$('#sig').addEventListener('click',async()=>{
+  if(sig.on){sig.on=false;showSig();return}
+  sig.on=true;showSig();const ok=await audioOn();
+  if(ok){beep(880,.15);toast('合図オン：選んだ出征の10秒前・3・2・1・0秒で知らせます')}
+  else toast('音が出せない状態です。点滅だけで知らせます（音量も確認）',true)});
+$('#wl').addEventListener('click',async()=>{
+  if(wl.on){wl.on=false;try{wl.s&&wl.s.release()}catch(e){}wl.s=null;showWl();return}
+  if(!('wakeLock' in navigator)){toast('この端末では使えません。設定→画面表示と明るさ→自動ロックを「なし」に',true);return}
+  const ok=await wlGet();wl.on=ok;showWl();
+  toast(ok?'画面を消さないようにしました':'うまくいきませんでした。設定→画面表示と明るさ→自動ロックを「なし」に',!ok)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;
+  if(wl.on&&!wl.s)wlGet();
+  if(sig.on&&sig.ctx&&sig.ctx.state!=='running')sig.ctx.resume().catch(()=>{});
+  tick()});
+{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),
+  standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+  let x=false;try{x=localStorage.getItem(KEY+'-inst')==='x'}catch(e){}
+  if(ios&&!standalone&&!x)$('#inst').hidden=false;
+  $('#inst-x').addEventListener('click',()=>{$('#inst').hidden=true;try{localStorage.setItem(KEY+'-inst','x')}catch(e){}})}
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+$('#sig-test').addEventListener('click',async()=>{await audioOn();fire('テスト',3);setTimeout(()=>fire('テスト',0),700)});
+bindHms('p');bindHms('g');
+$$('[data-pre]').forEach(row=>row.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=row.dataset.pre,o=st[k];
+  if(b.dataset.add)setFrom(o,Date.now()+b.dataset.add*1000);else setFrom(o,Math.ceil(target(o)/60000)*60000);
+  showHms(k,o);tick()}));
+
+$('#pn-p').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.mv){st.p.march=clampM(st.p.march+ +b.dataset.mv);$('#p-march').value=st.p.march}
+  else if(b.dataset.sh!==undefined)st.p.shift=+b.dataset.sh;
+  else if(b.dataset.bell!==undefined){const i=+b.dataset.bell;st.p.sig=st.p.sig===i?-1:i;if(!sig.on&&st.p.sig===i)toast('上の「出征の合図」をオンにすると鳴ります')}
+  else if(b.dataset.cp!==undefined){const k=KINDS[+b.dataset.cp],T=pLand();copy(k.name+' '+fmt(T-(k.g+st.p.march)*1000)+' UTC 出征（着弾 '+fmt(T)+' UTC）');return}
+  else if(b.id==='p-copy'){copy(pText());return}
+  else return;
+  subsP();tick();save()});
+const pm=$('#p-march');
+pm.addEventListener('focus',()=>pm.select());
+pm.addEventListener('input',()=>{pm.value=pm.value.replace(/\D/g,'').slice(0,3);st.p.march=clampM(parseInt(pm.value,10)||0);subsP();tick();save()});
+pm.addEventListener('blur',()=>{pm.value=st.p.march});
+
+$('#g-name').addEventListener('input',e=>{st.g.name=e.target.value;tick();save()});
+$('#g-type').addEventListener('click',e=>{const b=e.target.closest('[data-ty]');if(!b)return;st.g.type=+b.dataset.ty;st.g.list.forEach(r=>r.type=st.g.type);renderList();save();toast('全員を'+tyOf(st.g.type).l+'にそろえました')});
+$('#g-sync').addEventListener('click',()=>{st.g.h=st.p.h;st.g.m=st.p.m;st.g.s=st.p.s;showHms('g',st.g);tick();toast('個人タブの着弾時刻を反映しました')});
+$('#g-add').addEventListener('click',()=>{const n=st.g.list.length;st.g.list.push({id:uid++,name:'集結主'+(n<26?String.fromCharCode(65+n):n+1),type:st.g.type,march:20,shift:0,sig:true});renderList();save();
+  const ins=$$('#g-list [data-f="name"]');if(ins.length){const x=ins[ins.length-1];x.focus();x.select()}});
+$('#g-sort').addEventListener('click',()=>{st.g.list.sort((a,b)=>(a.shift-a.type-a.march)-(b.shift-b.type-b.march));renderList();save();toast('出征が早い順に並べました')});
+$('#g-copy').addEventListener('click',()=>copy(gText()));
+const gl=$('#g-list');
+gl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=rowOf(b);if(!r)return;
+  if(b.hasAttribute('data-del')){st.g.list=st.g.list.filter(x=>x!==r);renderList();save();return}
+  if(b.dataset.rt!==undefined){r.type=+b.dataset.rt;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));topType()}
+  if(b.hasAttribute('data-sig')){r.sig=!r.sig;b.setAttribute('aria-pressed',r.sig);if(r.sig&&!sig.on)toast('上の「出征の合図」をオンにすると鳴ります')}
+  if(b.dataset.d==='march'){r.march=clampM(r.march+ +b.dataset.v);b.parentNode.querySelector('input').value=r.march}
+  if(b.dataset.d==='shift'){r.shift=clampS(r.shift+ +b.dataset.v);b.parentNode.querySelector('output').textContent=sgn(r.shift)}
+  tick();save()});
+gl.addEventListener('input',e=>{const r=rowOf(e.target);if(!r)return;const f=e.target.dataset.f;
+  if(f==='name')r.name=e.target.value;
+  if(f==='march'){e.target.value=e.target.value.replace(/\D/g,'').slice(0,3);r.march=clampM(parseInt(e.target.value,10)||0)}
+  tick();save()});
+gl.addEventListener('focusin',e=>{if(e.target.dataset.f==='march')e.target.select()});
+gl.addEventListener('focusout',e=>{const r=rowOf(e.target);if(r&&e.target.dataset.f==='march')e.target.value=r.march});
+
+load();
+const now0=Date.now();setFrom(st.p,now0+360000);setFrom(st.g,now0+360000);
+renderP();renderG();showHms('p',st.p);showHms('g',st.g);showSig();showWl();setTab(st.tab);
+setInterval(tick,200);
+}
+</script>
+</body>
+</html>
